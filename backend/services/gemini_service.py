@@ -6,6 +6,7 @@ import os
 import logging
 from typing import Optional, Union
 from config import settings
+from utils.llm_cache import llm_cache
 
 logger = logging.getLogger(__name__)
 
@@ -299,25 +300,68 @@ Extracted Content:"""
     
     def chat(self, model: str, messages: list) -> dict:
         """
-        Chat interface compatible with Ollama format
+        Chat interface compatible with Ollama format with caching
         """
-        if self.llm_type == 'gemini' and GEMINI_AVAILABLE:
-            # Convert messages format
-            prompt = ""
-            for msg in messages:
-                if msg.get('role') == 'user':
-                    prompt += msg.get('content', '')
-            
-            response = self.gemini_model.generate_content(prompt)
+        # Generate a prompt string for caching
+        prompt = ""
+        for msg in messages:
+            prompt += f"{msg.get('role')}: {msg.get('content', '')}\n"
+        
+        # Check cache
+        cached_response = llm_cache.get(prompt, model)
+        if cached_response:
             return {
                 'message': {
-                    'content': response.text
-                }
+                    'content': cached_response
+                },
+                'cached': True
             }
+
+        if self.llm_type == 'gemini' and GEMINI_AVAILABLE:
+            # Convert messages format
+            gemini_prompt = ""
+            for msg in messages:
+                if msg.get('role') == 'user':
+                    gemini_prompt += msg.get('content', '')
+            
+            response = self.gemini_model.generate_content(gemini_prompt)
+            content = response.text
         else:
             # Fallback to Ollama
             import ollama
-            return ollama.chat(model=model, messages=messages)
+            response = ollama.chat(model=model, messages=messages)
+            content = response['message']['content']
+        
+        # Set cache
+        llm_cache.set(prompt, model, content)
+        
+        return {
+            'message': {
+                'content': content
+            },
+            'cached': False
+        }
+
+    def stream_chat(self, model: str, messages: list):
+        """
+        Streaming chat interface
+        """
+        if self.llm_type == 'gemini' and GEMINI_AVAILABLE:
+            gemini_prompt = ""
+            for msg in messages:
+                if msg.get('role') == 'user':
+                    gemini_prompt += msg.get('content', '')
+            
+            response = self.gemini_model.generate_content(gemini_prompt, stream=True)
+            for chunk in response:
+                if chunk.text:
+                    yield chunk.text
+        else:
+            # Fallback to Ollama streaming
+            import ollama
+            for chunk in ollama.chat(model=model, messages=messages, stream=True):
+                if 'message' in chunk and 'content' in chunk['message']:
+                    yield chunk['message']['content']
 
 
 # Global instance

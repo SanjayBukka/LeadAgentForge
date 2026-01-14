@@ -2,7 +2,16 @@ import pandas as pd
 import os
 import logging
 from pathlib import Path
-from config import APP_CONFIG
+import importlib.util
+
+# Import config from the same directory (managemnet)
+# to avoid conflicts with backend/config.py
+_config_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'config.py')
+_spec = importlib.util.spec_from_file_location("managemnet_config", _config_file)
+_config_module = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_config_module)
+APP_CONFIG = _config_module.APP_CONFIG
+
 from typing import List
 
 

@@ -4,8 +4,17 @@ import plotly.graph_objects as go
 from datetime import datetime, timedelta
 import pandas as pd
 from pathlib import Path
+import os
+import importlib.util
 
-from config import APP_CONFIG, OLLAMA_CONFIG
+# Import config from the same directory (managemnet)
+# to avoid conflicts with backend/config.py
+_config_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'config.py')
+_spec = importlib.util.spec_from_file_location("managemnet_config", _config_file)
+_config_module = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_config_module)
+APP_CONFIG = _config_module.APP_CONFIG
+OLLAMA_CONFIG = _config_module.OLLAMA_CONFIG
 from ollama_client import OllamaClient
 from repo_analyzer import RepoAnalyzer
 from ai_insights import AIInsights

@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Rocket, 
-  Users, 
-  TrendingUp, 
-  Zap, 
-  CheckCircle, 
+import {
+  Rocket,
+  Users,
+  TrendingUp,
+  Zap,
+  CheckCircle,
   ArrowRight,
   Building,
   Mail,
@@ -60,7 +60,7 @@ export function Home() {
 
       if (response.ok) {
         const data = await response.json();
-        alert(`🎉 Welcome to LeadMate, ${formData.companyName}!\n\nYour account has been created successfully.\nPlease login with your manager credentials.`);
+        alert(`🎉 Welcome to LeadAgentForge, ${formData.companyName}!\n\nYour account has been created successfully.\nPlease login with your manager credentials.`);
         navigate('/login');
       } else {
         const errorData = await response.json();
@@ -80,10 +80,10 @@ export function Home() {
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-purple-600 rounded-xl flex items-center justify-center">
-              <span className="text-lg font-bold text-white">LM</span>
+              <span className="text-lg font-bold text-white">LAF</span>
             </div>
             <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              LeadMate
+              LeadAgentForge
             </h1>
           </div>
           <button
@@ -112,7 +112,7 @@ export function Home() {
               </span>
             </h1>
             <p className="text-xl text-gray-600 dark:text-gray-300 max-w-3xl mx-auto mb-8">
-              LeadMate helps startups make smarter technical and managerial decisions with AI-powered insights, 
+              LeadAgentForge helps startups make smarter technical and managerial decisions with AI-powered insights,
               team formation, and tech stack recommendations.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -174,7 +174,7 @@ export function Home() {
           {/* Benefits Section */}
           <div className="bg-white/70 dark:bg-gray-800/70 backdrop-blur-xl rounded-2xl p-12 border border-gray-200 dark:border-gray-700 shadow-lg">
             <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-8 text-center">
-              Why Choose LeadMate?
+              Why Choose LeadAgentForge?
             </h2>
             <div className="grid md:grid-cols-2 gap-6">
               {[
@@ -202,7 +202,7 @@ export function Home() {
                 Register Your Startup
               </h2>
               <p className="text-gray-600 dark:text-gray-300">
-                Join LeadMate and transform how you manage projects
+                Join LeadAgentForge and transform how you manage projects
               </p>
             </div>
 

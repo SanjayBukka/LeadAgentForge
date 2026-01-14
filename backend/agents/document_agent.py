@@ -771,6 +771,64 @@ Would you like to upload some documents now, or do you have any general question
                 "timestamp": datetime.now().isoformat(),
                 "chat_id": ""
             }
+
+    async def stream_chat_with_agent(self, message: str, project_id: Optional[str] = None):
+        """Streaming chat interface for the frontend"""
+        try:
+            # Determine project_id
+            actual_project_id = project_id
+            if not actual_project_id and ObjectId.is_valid(self.lead_id):
+                from database import get_database
+                db = get_database()
+                project = await db.projects.find_one({"_id": ObjectId(self.lead_id)})
+                if project:
+                    actual_project_id = self.lead_id
+
+            # Search for relevant document context
+            context_docs = await self.search_documents(message, n_results=5, project_id=actual_project_id)
+            context = "\n\n".join(context_docs) if context_docs else "No relevant documents found."
+            
+            # Get chat history
+            chat_history = self.get_chat_history()
+            history_text = "\n".join([
+                f"Lead: {msg['lead_message']}\nAgent: {msg['agent_response']}"
+                for msg in chat_history[-3:]
+            ])
+
+            # Construct prompt
+            system_prompt = f"""You are a Project Documentation Analyst. 
+Analyze project documentation and help the lead understand requirements.
+
+UPLOADED PROJECT DOCUMENTS:
+{context}
+
+CONVERSATION HISTORY:
+{history_text}
+
+Instructions:
+1. Reference the uploaded documents to provide context.
+2. Use the conversation history to understand the ongoing discussion.
+3. Provide specific, actionable responses.
+4. If you need clarification, ask specific questions.
+"""
+            
+            messages = [
+                {'role': 'system', 'content': system_prompt},
+                {'role': 'user', 'content': message}
+            ]
+
+            # Use gemini_service for streaming
+            full_response = ""
+            for chunk in gemini_service.stream_chat(gemini_service.model, messages):
+                full_response += chunk
+                yield chunk
+
+            # Store the completed chat
+            self._store_chat(message, full_response)
+
+        except Exception as e:
+            logger.error(f"Error in stream_chat_with_agent: {e}")
+            yield f"Error: {str(e)}"
     
     def _store_chat(self, lead_message: str, agent_response: str) -> str:
         """Store chat exchange in ChromaDB"""

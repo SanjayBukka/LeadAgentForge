@@ -45,8 +45,8 @@ from routers.team_formation import router as team_formation_router
 from routers.mongodb_agents import router as mongodb_agents_router # NEW MongoDB Agents
 from routers.document_sync import router as document_sync_router  # Document sync endpoints
 from routers.project_agents import router as project_agents_router  # Project-centric agents
-from management.routes import router as management_router  # Team Lead Management endpoints
-from management.routes.management_routes import router as management_legacy_router  # Legacy workflow-style endpoints
+from routers.management import router as management_router  # Team Lead Management endpoints
+from routes.management_routes import router as management_legacy_router  # Legacy workflow-style endpoints
 
 app = FastAPI(title="LeadMate API", version="1.0.0")
 
@@ -75,7 +75,11 @@ app.middleware("http")(error_handler_middleware)
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost:5174,http://localhost:5175").split(","),
+    allow_origins=[
+        "http://localhost:5173", 
+        "http://localhost:5174",
+        "http://localhost:5175"  # In case Vite uses another port
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

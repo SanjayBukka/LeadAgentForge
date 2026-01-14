@@ -2,11 +2,13 @@
 API Router for Document Agent, Stack Agent, and Task Agent
 """
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Depends
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import List, Optional
 import sys
 import os
 import logging
+import json
 
 from models.user import User
 from utils.auth import get_current_user
@@ -504,6 +506,36 @@ async def chat_with_document_agent(request: ChatRequest):
     except Exception as e:
         logger.error(f"Error in chat_with_document_agent: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Error processing chat request: {str(e)}")
+        
+
+@router.post("/doc/chat/stream")
+async def stream_chat_with_document_agent(request: ChatRequest):
+    """Stream chat with Document Agent"""
+    try:
+        from services.document_sync_service import document_sync_service
+        
+        # Initialize documents
+        init_result = await document_sync_service.initialize_documents_for_agent(
+            company_id=request.company_id,
+            lead_id=request.lead_id
+        )
+        
+        actual_startup_id = init_result.get('startup_id') or request.company_id
+        context_id = request.project_id or request.lead_id
+        
+        agent = get_document_agent(actual_startup_id, context_id)
+        
+        async def event_generator():
+            async for chunk in agent.stream_chat_with_agent(request.message, project_id=request.project_id):
+                yield f"data: {json.dumps({'chunk': chunk})}\n\n"
+            yield "data: [DONE]\n\n"
+
+
+        return StreamingResponse(event_generator(), media_type="text/event-stream")
+        
+    except Exception as e:
+        logger.error(f"Error in stream_chat_with_document_agent: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Error processing streaming chat: {str(e)}")
 
 
 @router.get("/stack/history/{company_id}/{lead_id}", response_model=ChatHistoryResponse)

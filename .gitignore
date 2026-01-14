@@ -28,7 +28,11 @@ fresh_env/
 codebase/
 
 # Environment variables
-
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
 
 # IDEs
 .vscode/

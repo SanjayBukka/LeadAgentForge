@@ -31,7 +31,7 @@ const agents: Agent[] = [
     description: 'Analyzes project documents and answers questions',
     icon: <FileText className="w-5 h-5" />,
     color: 'bg-blue-500',
-    endpoint: '/api/agents/doc/chat'
+    endpoint: '/api/agents/doc/chat/stream'
   },
   {
     id: 'stack',
@@ -205,71 +205,112 @@ export function AIAgents() {
 
     try {
       const token = localStorage.getItem('authToken');
-      // Use project_id if available, otherwise use lead_id
       const contextId = selectedProject || leadId;
       
       const requestBody = {
         message: messageToSend,
         company_id: companyId,
         lead_id: contextId,
-        project_id: selectedProject || undefined  // Include project_id if selected
+        project_id: selectedProject || undefined
       };
 
       console.log('Sending request to:', `${API_BASE_URL}${selectedAgent.endpoint}`);
-      console.log('Request body:', requestBody);
-      console.log('Selected agent:', selectedAgent);
 
-      const response = await fetch(`${API_BASE_URL}${selectedAgent.endpoint}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token && { 'Authorization': `Bearer ${token}` }),
-        },
-        body: JSON.stringify(requestBody)
-      });
+      // Handle streaming for Document Agent
+      if (selectedAgent.id === 'document') {
+        const response = await fetch(`${API_BASE_URL}${selectedAgent.endpoint}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token && { 'Authorization': `Bearer ${token}` }),
+          },
+          body: JSON.stringify(requestBody)
+        });
 
-      console.log('Response status:', response.status);
-      console.log('Response headers:', Object.fromEntries(response.headers.entries()));
-
-      if (response.ok) {
-        const data = await response.json();
-        console.log('Response data:', data);
-        
-        const assistantMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          content: data.response || data.message || 'I received your message but couldn\'t generate a response.',
-          role: 'assistant',
-          agent: selectedAgent.name,
-          timestamp: new Date()
-        };
-        setAgentMessages(prev => ({
-          ...prev,
-          [selectedAgent.id]: [...(prev[selectedAgent.id] || []), assistantMessage]
-        }));
-      } else {
-        const errorText = await response.text();
-        console.error('Error response:', errorText);
-        
-        let errorDetail = 'Sorry, I encountered an error. Please try again.';
-        try {
-          const errorData = JSON.parse(errorText);
-          errorDetail = errorData.detail || errorData.message || errorDetail;
-        } catch (e) {
-          // If response is not JSON, use the text or status
-          errorDetail = `Error ${response.status}: ${errorText || response.statusText}`;
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
         }
 
-        const errorMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          content: errorDetail,
-          role: 'assistant',
-          agent: selectedAgent.name,
-          timestamp: new Date()
-        };
+        const reader = response.body?.getReader();
+        const decoder = new TextDecoder();
+        let assistantContent = '';
+        
+        // Add initial empty assistant message
+        const assistantMessageId = (Date.now() + 1).toString();
         setAgentMessages(prev => ({
           ...prev,
-          [selectedAgent.id]: [...(prev[selectedAgent.id] || []), errorMessage]
+          [selectedAgent.id]: [...(prev[selectedAgent.id] || []), {
+            id: assistantMessageId,
+            content: '',
+            role: 'assistant',
+            agent: selectedAgent.name,
+            timestamp: new Date()
+          }]
         }));
+
+        while (true) {
+          const { done, value } = await reader!.read();
+          if (done) break;
+          
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n');
+          
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const dataStr = line.slice(6);
+              if (dataStr === '[DONE]') continue;
+              
+              try {
+                const data = JSON.parse(dataStr);
+                if (data.chunk) {
+                  assistantContent += data.chunk;
+                  
+                  // Update the last message with new content
+                  setAgentMessages(prev => {
+                    const currentMessages = [...(prev[selectedAgent.id] || [])];
+                    const lastMsgIndex = currentMessages.findIndex(m => m.id === assistantMessageId);
+                    if (lastMsgIndex !== -1) {
+                      currentMessages[lastMsgIndex] = {
+                        ...currentMessages[lastMsgIndex],
+                        content: assistantContent
+                      };
+                    }
+                    return { ...prev, [selectedAgent.id]: currentMessages };
+                  });
+                }
+              } catch (e) {
+                console.error('Error parsing stream chunk:', e);
+              }
+            }
+          }
+        }
+      } else {
+        // Non-streaming for other agents (for now)
+        const response = await fetch(`${API_BASE_URL}${selectedAgent.endpoint}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token && { 'Authorization': `Bearer ${token}` }),
+          },
+          body: JSON.stringify(requestBody)
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            content: data.response || data.message || 'I received your message but couldn\'t generate a response.',
+            role: 'assistant',
+            agent: selectedAgent.name,
+            timestamp: new Date()
+          };
+          setAgentMessages(prev => ({
+            ...prev,
+            [selectedAgent.id]: [...(prev[selectedAgent.id] || []), assistantMessage]
+          }));
+        } else {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
       }
     } catch (error) {
       console.error('Error sending message:', error);
