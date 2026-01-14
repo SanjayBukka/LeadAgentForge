@@ -5,7 +5,8 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 from pathlib import Path
 import logging
-from config import APP_CONFIG
+
+from management.config import APP_CONFIG
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,7 @@ class RepoAnalyzer:
         self.repo = None
         self._commits_cache = None
         
-    def clone_or_open_repo(self, repo_url: str) -> bool:
+    def clone_or_open_repo(self, repo_url: str, depth: int = 1) -> bool:
         """Clone repository or open existing one"""
         try:
             if os.path.exists(self.repo_path):
@@ -27,8 +28,8 @@ class RepoAnalyzer:
                 if self.repo.remotes:
                     self.repo.remotes.origin.pull()
             else:
-                # Clone new repo
-                self.repo = git.Repo.clone_from(repo_url, self.repo_path)
+                # Clone new repo with shallow depth
+                self.repo = git.Repo.clone_from(repo_url, self.repo_path, depth=depth)
             
             logger.info(f"Repository ready at: {self.repo_path}")
             return True
